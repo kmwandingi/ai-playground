@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+ENV/
+env/
+
+# Data & Indices
+data/user_uploads/*
+!data/user_uploads/.gitkeep
+indices/
+*.faiss
+*.pkl
+
+# Environment
+.env
+
+# Streamlit
+.streamlit/
+
+# OS
+.DS_Store
+*.swp
+*.swo
+*~
+
+# IDE
+.vscode/
+.idea/
+*.code-workspace
