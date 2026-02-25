@@ -20,23 +20,32 @@ A minimal RAG experimentation tool for VU users to test different AI configurati
 
 ## Quick Start
 
-See **[DEPLOYMENT.md](DEPLOYMENT.md)** for detailed setup instructions.
+See **[DEPLOYMENT.md](DEPLOYMENT.md)** for full setup instructions.
 
 **TL;DR:**
 ```bash
-# Install uv, clone repo, sync dependencies
+# Clone and setup
+git clone <repo-url>
+cd ai-playground
+
+# Pin Python 3.11 (important!)
+uv python install 3.11
+uv python pin 3.11
+
+# Install dependencies
 uv sync
 
 # Download models
 ollama pull mistral:7b
-ollama pull llama3.1:8b
 
-# Build base index (one-time)
+# Build base index
 uv run python scripts/build_base_index.py
 
 # Run app
 uv run streamlit run playground.py
 ```
+
+**Cluster deployment:** See [DEPLOYMENT.md](DEPLOYMENT.md#cluster-deployment-hpcgpu)
 
 ## Setup
 

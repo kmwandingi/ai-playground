@@ -4,11 +4,11 @@ Quick setup guide for deploying AI Playground on a new instance.
 
 ## Prerequisites
 
-- Python 3.11+
+- Python 3.11 or 3.12 (3.14+ not yet supported by ChromaDB)
 - [Astral `uv`](https://docs.astral.sh/uv/) package manager
-- Ollama for local LLM inference
+- Ollama for local LLM inference (or compatible endpoint)
 
-## Quick Start
+## Quick Start (Local)
 
 ```bash
 # 1. Clone repository
@@ -18,44 +18,85 @@ cd ai-playground
 # 2. Install uv (if not installed)
 curl -LsSf https://astral.sh/uv/install.sh | sh
 
-# 3. Create environment and install dependencies
+# 3. Pin Python version (important!)
+uv python install 3.11
+uv python pin 3.11
+
+# 4. Create environment and install dependencies
 uv sync
 
-# 4. Copy environment config
+# 5. Copy environment config
 cp .env.example .env
 
-# 5. Install and start Ollama
-# macOS/Linux:
+# 6. Install and start Ollama
 curl -fsSL https://ollama.com/install.sh | sh
 
-# 6. Download models
+# 7. Download models
 ollama pull mistral:7b
 ollama pull llama3.1:8b
 
-# 7. Build base knowledge index (one-time setup)
+# 8. Build base knowledge index (one-time)
 uv run python scripts/build_base_index.py
 
-# 8. Run the app
+# 9. Run the app
 uv run streamlit run playground.py
 ```
 
 Access at: `http://localhost:8501`
 
-## Larger Models (GPU Instances)
+## Cluster Deployment (HPC/GPU)
 
-For faster GPUs (A30, A100), use larger models:
+For clusters without sudo access:
 
 ```bash
-# 13B models
-ollama pull llama3.1:13b
-ollama pull mixtral:8x7b
+# 1. Clone repository
+git clone <repo-url>
+cd ai-playground
 
-# 70B models (requires 48GB+ VRAM)
-ollama pull llama3.1:70b
-ollama pull mixtral:8x22b
+# 2. Install uv to user directory (if HTTP2 fails, use --http1.1)
+curl -LsSf --http1.1 https://astral.sh/uv/install.sh | sh
+
+# 3. Pin Python 3.11 (critical for ChromaDB compatibility)
+uv python install 3.11
+uv python pin 3.11
+
+# 4. Install dependencies
+uv sync
+
+# 5. Install Ollama to user directory
+mkdir -p ~/.local/bin
+curl -L https://ollama.com/download/ollama-linux-amd64 -o ~/.local/bin/ollama
+chmod +x ~/.local/bin/ollama
+
+# 6. Start Ollama server
+nohup ollama serve > ~/ollama.log 2>&1 &
+
+# 7. Download models
+ollama pull mistral:7b
+
+# 8. Build base index
+uv run python scripts/build_base_index.py
+
+# 9. Run app (headless for server)
+uv run streamlit run playground.py --server.headless true
 ```
 
-Update `.env` to use larger models:
+**Access via SSH tunnel** (from local machine):
+```bash
+ssh -L 8501:localhost:8501 <cluster-host>
+# Then open http://localhost:8501 in browser
+```
+
+## GPU Instances
+
+For A30/A100 GPUs, use larger models:
+
+```bash
+ollama pull llama3.1:13b    # 13B model
+ollama pull llama3.1:70b    # 70B (requires 48GB+ VRAM)
+```
+
+Update `.env`:
 ```bash
 DEFAULT_MODEL=llama3.1:70b
 ```
@@ -83,52 +124,37 @@ uv run python scripts/build_base_index.py
 
 ## Troubleshooting
 
-**Ollama not found:**
+**Python 3.14 compatibility error:**
 ```bash
-# Check Ollama is running
-ollama list
-
-# Start Ollama service (if needed)
-ollama serve
+rm -rf .venv
+uv python install 3.11
+uv python pin 3.11
+uv sync
 ```
 
-**Model download slow:**
+**HTTP2 error during uv install:**
 ```bash
-# Download in background
-nohup ollama pull mistral:7b &
+curl -LsSf --http1.1 https://astral.sh/uv/install.sh | sh
+```
+
+**Ollama not found:**
+```bash
+which ollama
+ollama list
 ```
 
 **Out of memory:**
 - Use smaller models (7B instead of 70B)
 - Reduce `DEFAULT_TOP_K` in `.env`
-- Clear user uploads in UI
 
-## Production Deployment
-
-For production use:
+## Production Options
 
 ```bash
-# Run with custom port
+# Custom port
 uv run streamlit run playground.py --server.port 8080
 
-# Run headless (no browser)
+# Headless mode (server)
 uv run streamlit run playground.py --server.headless true
-
-# Enable CORS for external access
-uv run streamlit run playground.py --server.enableCORS true
-```
-
-## GPU Optimization
-
-For NVIDIA GPUs, ensure Ollama uses GPU:
-
-```bash
-# Check GPU detection
-nvidia-smi
-
-# Ollama automatically uses GPU if available
-# Monitor GPU usage:
-watch -n 1 nvidia-smi
 ```
 
 ## Support
