@@ -73,6 +73,8 @@ def get_rag_response(
     query: str,
 ) -> Dict[str, Any]:
     """Get RAG-enhanced response."""
+    total_start = time.time()
+    
     rag_system = get_base_rag_system(
         config["embedding_model"],
         config["top_k"],
@@ -81,11 +83,6 @@ def get_rag_response(
     
     base_context, base_docs = rag_system.get_context(query, max_length=800)
     
-    # Debug output
-    print(f"[DEBUG] Query: {query}")
-    print(f"[DEBUG] Base context length: {len(base_context)}")
-    print(f"[DEBUG] Base docs count: {len(base_docs)}")
-    
     user_context = ""
     user_docs = []
     if config["use_user_docs"] and user_store.get_document_count() > 0:
@@ -93,11 +90,11 @@ def get_rag_response(
         user_docs = [{"content": doc.page_content, "metadata": doc.metadata} for doc in user_retrieved]
         user_context = "\n\n".join(doc.page_content for doc in user_retrieved)
     
+    retrieval_time = time.time() - total_start
     combined_context = f"{base_context}\n\n{user_context}".strip()
     
     ollama = get_ollama_client()
     
-    # Build messages with system prompt like StudentServiceBot
     messages = [{"role": "system", "content": DEFAULT_SYSTEM_PROMPT}]
     
     if combined_context:
@@ -107,13 +104,14 @@ def get_rag_response(
     
     messages.append({"role": "user", "content": user_message})
     
-    start_time = time.time()
+    llm_start = time.time()
     response = ollama.chat(
         model=config["model"],
         messages=messages,
         params={"temperature": config["temperature"]}
     )
-    latency = time.time() - start_time
+    llm_latency = time.time() - llm_start
+    total_latency = time.time() - total_start
     
     output_text = response["choices"][0]["message"]["content"]
     
@@ -121,7 +119,9 @@ def get_rag_response(
         "output": output_text,
         "base_docs": base_docs,
         "user_docs": user_docs,
-        "latency": latency,
+        "llm_latency": llm_latency,
+        "retrieval_latency": retrieval_time,
+        "total_latency": total_latency,
         "context_length": len(combined_context),
     }
 
@@ -143,7 +143,7 @@ def render_single_row_config(panel_id: str, default_config: Dict[str, Any], labe
     cols = st.columns([0.3, 1.5, 0.8, 0.8, 0.6])
     
     with cols[0]:
-        st.markdown(f"<span style='color: {color}; font-weight: 700; font-size: 1.1rem;'>{label}</span>", unsafe_allow_html=True)
+        st.markdown(f"<span style='color: {color}; font-weight: 700; font-size: 1.5rem;'>{label}</span>", unsafe_allow_html=True)
     
     with cols[1]:
         model = st.selectbox(
@@ -288,14 +288,16 @@ def main():
                         st.write(result_a["output"])
                         
                         with st.expander("📊 Details"):
-                            col1a, col2a, col3a, col4a = st.columns(4)
+                            col1a, col2a, col3a, col4a, col5a = st.columns(5)
                             with col1a:
-                                st.metric("Latency", f"{result_a['latency']:.2f}s")
+                                st.metric("Total", f"{result_a['total_latency']:.2f}s")
                             with col2a:
-                                st.metric("Context", result_a["context_length"])
+                                st.metric("LLM", f"{result_a['llm_latency']:.2f}s")
                             with col3a:
-                                st.metric("Base", len(result_a["base_docs"]))
+                                st.metric("Context", result_a["context_length"])
                             with col4a:
+                                st.metric("Base", len(result_a["base_docs"]))
+                            with col5a:
                                 st.metric("User", len(result_a["user_docs"]))
                             
                             if result_a["base_docs"]:
@@ -322,14 +324,16 @@ def main():
                         st.write(result_b["output"])
                         
                         with st.expander("📊 Details"):
-                            col1b, col2b, col3b, col4b = st.columns(4)
+                            col1b, col2b, col3b, col4b, col5b = st.columns(5)
                             with col1b:
-                                st.metric("Latency", f"{result_b['latency']:.2f}s")
+                                st.metric("Total", f"{result_b['total_latency']:.2f}s")
                             with col2b:
-                                st.metric("Context", result_b["context_length"])
+                                st.metric("LLM", f"{result_b['llm_latency']:.2f}s")
                             with col3b:
-                                st.metric("Base", len(result_b["base_docs"]))
+                                st.metric("Context", result_b["context_length"])
                             with col4b:
+                                st.metric("Base", len(result_b["base_docs"]))
+                            with col5b:
                                 st.metric("User", len(result_b["user_docs"]))
                             
                             if result_b["base_docs"]:
